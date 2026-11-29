@@ -1,0 +1,10 @@
+repo: BlulumaHQ/bluluma-realtor-cms
+commit: daf3065613acc66582489100e68d5828f74f8ad3
+tree: b2a2b7d570489fe5d0acd54a2709ff4d77cd11ca
+commit_time: 2026-11-29T08:39:24-07:00
+recorded_utc: 2026-11-29T15:39:40Z
+run: https://github.com/BlulumaHQ/bluluma-realtor-cms/actions/runs/46279638392
+message: 加入存證 workflow：每次推送記錄 commit 指紋並蓋 OpenTimestamps 時間章
+files:
+   .github/workflows/evidence.yml | 58 ++++++++++++++++++++++++++++++++++++++++++
+   1 file changed, 58 insertions(+)
