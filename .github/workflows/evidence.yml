@@ -1,0 +1,58 @@
+# 存證：每次推到 main，就把這個 commit 的指紋記到 evidence 分支，
+# 並用 OpenTimestamps（錨定在比特幣區塊鏈）蓋時間章。之後的推送會順便把舊的時間章升級成完整證明。
+name: 存證 Evidence
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: evidence
+  cancel-in-progress: false
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Install OpenTimestamps
+        run: pip install --quiet opentimestamps-client
+      - name: Record and stamp
+        run: |
+          set -e
+          SHA=$(git rev-parse HEAD)
+          D=$(date -u +%Y-%m-%d)
+          REC=/tmp/$SHA.txt
+          {
+            echo "repo: $GITHUB_REPOSITORY"
+            echo "commit: $SHA"
+            echo "tree: $(git rev-parse 'HEAD^{tree}')"
+            echo "commit_time: $(git log -1 --format=%cI)"
+            echo "recorded_utc: $(date -u +%FT%TZ)"
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "message: $(git log -1 --format=%s)"
+            echo "files:"
+            git show --stat --format= HEAD | sed 's/^/  /'
+          } > "$REC"
+          git config user.name "Bluluma Evidence Bot"
+          git config user.email "sony@bluluma.com"
+          if git ls-remote --exit-code --heads origin evidence >/dev/null 2>&1; then
+            git fetch --depth=1 origin evidence
+            git worktree add /tmp/wt FETCH_HEAD
+            cd /tmp/wt && git checkout -q -B evidence
+          else
+            git worktree add --orphan -b evidence /tmp/wt
+            cd /tmp/wt
+          fi
+          mkdir -p "$D"
+          cp "$REC" "$D/"
+          ots stamp "$D/$SHA.txt" || echo "stamp failed, will retry next push"
+          for f in $(find . -name '*.ots' -not -path './.git/*'); do
+            ots upgrade "$f" >/dev/null 2>&1 || true
+          done
+          find . -name '*.bak' -not -path './.git/*' -delete
+          git add -A
+          git commit -qm "存證 ${SHA:0:7}"
+          git push origin HEAD:evidence
